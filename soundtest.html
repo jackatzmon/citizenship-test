@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound Test</title>
+<style>
+  body { background: #111; color: #fff; font-family: sans-serif; padding: 24px; font-size: 22px; }
+  h1 { font-size: 32px; margin: 0 0 16px; }
+  button { display: block; width: 100%; max-width: 700px; margin: 14px 0; padding: 22px; font-size: 26px;
+           border-radius: 12px; border: 3px solid #555; background: #2a5bd7; color: #fff; }
+  button:focus { border-color: #ffd400; outline: none; background: #3b6ef0; }
+  audio { width: 100%; max-width: 700px; margin: 10px 0; }
+  #log { margin-top: 18px; white-space: pre-wrap; font-family: monospace; font-size: 20px; color: #9fe39f; }
+</style>
+</head>
+<body>
+<h1>Sound Test (v3)</h1>
+<p>Try each one. Tell Claude which numbers you hear and what the green text says.</p>
+
+<button id="b1" onclick="t1()">1. Play recording (app method)</button>
+<button onclick="t2()">2. Play beep tone</button>
+<p>3. Built-in player, press its play button:</p>
+<audio id="native" controls preload="auto" src="audio/q1.mp3"></audio>
+<button onclick="t4()">4. Browser voice</button>
+
+<div id="log"></div>
+
+<script>
+const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+log('Browser: ' + navigator.userAgent);
+log('speechSynthesis: ' + ('speechSynthesis' in window ? 'yes' : 'no') +
+    ', AudioContext: ' + (window.AudioContext || window.webkitAudioContext ? 'yes' : 'no'));
+
+function t1() {
+  const a = new Audio('audio/q1.mp3');
+  a.onplaying = () => log('1: playing');
+  a.onended = () => log('1: finished');
+  a.onerror = () => log('1: error code ' + (a.error && a.error.code));
+  a.play().then(() => log('1: play() ok')).catch(e => log('1: blocked/failed: ' + e.name + ' ' + e.message));
+}
+function t2() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    const ctx = new C(); const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.frequency.value = 440; g.gain.value = 0.3; o.connect(g); g.connect(ctx.destination);
+    ctx.resume().then(() => log('2: context ' + ctx.state));
+    o.start(); o.stop(ctx.currentTime + 1);
+  } catch (e) { log('2: failed: ' + e.message); }
+}
+const n = document.getElementById('native');
+n.onplaying = () => log('3: playing'); n.onerror = () => log('3: error code ' + (n.error && n.error.code));
+function t4() {
+  if (!('speechSynthesis' in window)) { log('4: not supported'); return; }
+  const v = speechSynthesis.getVoices(); log('4: voices available: ' + v.length);
+  const u = new SpeechSynthesisUtterance('Hello, this is a test.');
+  u.onstart = () => log('4: speaking'); u.onerror = (e) => log('4: error ' + e.error);
+  speechSynthesis.speak(u);
+}
+document.getElementById('b1').focus();
+</script>
+</body>
+</html>
