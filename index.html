@@ -635,7 +635,22 @@
         </div>
     </div>
 
+<div id="dbg" style="display:none;position:fixed;left:0;right:0;bottom:0;max-height:40vh;overflow:auto;background:rgba(0,0,0,0.85);color:#7CFC00;font:16px monospace;padding:8px;z-index:9999;white-space:pre-wrap;"></div>
 <script>
+// ---- On-screen debug log (open the page with ?debug=1) ----
+const DEBUG = /[?&]debug=1/.test(location.search);
+function dbg(m) {
+    if (!DEBUG) return;
+    const el = document.getElementById('dbg');
+    if (!el) return;
+    el.style.display = 'block';
+    el.textContent += new Date().toLocaleTimeString() + ' ' + m + '\n';
+    el.scrollTop = el.scrollHeight;
+}
+window.addEventListener('error', (e) => dbg('ERROR: ' + e.message + ' line ' + e.lineno));
+window.addEventListener('unhandledrejection', (e) => dbg('REJECTED: ' + (e.reason && (e.reason.name + ' ' + e.reason.message))));
+dbg('v6 loaded. ' + navigator.userAgent);
+dbg('speech: ' + !!window.speechSynthesis);
 // Complete list of 100 USCIS Civics Questions with Bulgarian translations
 const allQuestions = [
     // AMERICAN GOVERNMENT - Principles of Democracy
@@ -1171,11 +1186,12 @@ sharedPlayer.preload = 'auto';
 let audioUnlocked = false;
 
 function unlockAudio() {
+    dbg('unlockAudio, already=' + audioUnlocked);
     if (audioUnlocked) return;
     try {
         sharedPlayer.src = 'audio/silence.mp3';
         const p = sharedPlayer.play();
-        if (p && p.then) p.then(() => { audioUnlocked = true; }).catch(() => {});
+        if (p && p.then) p.then(() => { audioUnlocked = true; dbg('unlock ok'); }).catch((e) => dbg('unlock failed: ' + e.name + ' ' + e.message));
         else audioUnlocked = true;
     } catch (e) { /* ignore */ }
 }
@@ -1194,9 +1210,12 @@ function playRecordedFile(url, slow, volume = 1.0) {
         audio.playbackRate = slow ? 0.75 : 1.0;
         try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) { /* ignore */ }
         currentAudio = audio;
-        audio.onended = () => { currentAudio = null; resolve(); };
-        audio.onerror = (e) => { currentAudio = null; reject(e); };
+        dbg('play ' + url);
+        audio.onplaying = () => dbg('playing ' + url + ' vol=' + audio.volume + ' muted=' + audio.muted);
+        audio.onended = () => { dbg('ended ' + url); currentAudio = null; resolve(); };
+        audio.onerror = (e) => { dbg('file error ' + url + ' code ' + (audio.error && audio.error.code)); currentAudio = null; reject(e); };
         audio.play().then(() => showSoundHint(false)).catch((e) => {
+            dbg('play() refused: ' + e.name + ' ' + e.message);
             if (e && e.name === 'NotAllowedError') {
                 showSoundHint(true); // browser blocked autoplay: ask for a press
                 e.blocked = true;
@@ -1238,6 +1257,7 @@ function speakLive(text, bgText, slow) {
 
 function speakQuestion(slow = false) {
     const q = currentQuestions[currentIndex];
+    dbg('speakQuestion ' + (q ? q.id : 'none'));
     if (!q) return;
     speakRecorded('q', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.q, q.qBg, slow); });
 }
@@ -1952,6 +1972,6 @@ document.getElementById('flashcardArea')?.addEventListener('click', (e) => {
     }
 });
 </script>
-<div style="position:fixed;right:8px;bottom:6px;font-size:12px;opacity:0.5;">v5</div>
+<div style="position:fixed;right:8px;bottom:6px;font-size:12px;opacity:0.5;">v6</div>
 </body>
 </html>
