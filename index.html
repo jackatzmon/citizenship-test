@@ -767,7 +767,12 @@ let uniqueQuestionCount = 0; // total unique questions in filtered set
 let seenQuestionIds = new Set(); // unique questions shown this session
 let timer = null;
 let timeLeft = 30;
-let synth = window.speechSynthesis;
+// Some TV browsers have no built-in speech at all. Use a harmless stand-in so
+// calls like synth.cancel() don't crash the app and stop the recordings.
+const hasBrowserSpeech = !!(window.speechSynthesis && window.SpeechSynthesisUtterance);
+let synth = hasBrowserSpeech ? window.speechSynthesis : {
+    getVoices: () => [], cancel: () => {}, speak: () => {}, onvoiceschanged: null
+};
 
 // ElevenLabs audio cache: key = `${voiceId}:${speed}:${text}` -> Blob URL
 const audioCache = new Map();
@@ -1842,6 +1847,7 @@ function speakBrowser(text, slow = false, lang = 'en-US') {
     synth.cancel();
     if (!selectedVoice) loadVoices();
 
+    if (!hasBrowserSpeech) return;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
     utterance.rate = slow ? 0.5 : 0.7;
@@ -1946,6 +1952,6 @@ document.getElementById('flashcardArea')?.addEventListener('click', (e) => {
     }
 });
 </script>
-<div style="position:fixed;right:8px;bottom:6px;font-size:12px;opacity:0.5;">v4</div>
+<div style="position:fixed;right:8px;bottom:6px;font-size:12px;opacity:0.5;">v5</div>
 </body>
 </html>
