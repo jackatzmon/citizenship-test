@@ -566,7 +566,7 @@
                         <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 2px dashed #e2e8f0; width: 100%;">
                             <p style="font-size: 0.9rem; color: var(--text-medium); margin-bottom: 1rem;">How did you do? / Как се справихте?</p>
                             <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                                <button class="btn btn-success" onclick="markCorrectAndNext()" style="width: auto; padding: 0.75rem 1.5rem;">
+                                <button class="btn btn-success" id="correctBtn" onclick="markCorrectAndNext()" style="width: auto; padding: 0.75rem 1.5rem;">
                                     ✓ Correct / Вярно
                                 </button>
                                 <button class="btn btn-warning" onclick="markIncorrectAndNext()" style="width: auto; padding: 0.75rem 1.5rem;">
@@ -1009,6 +1009,7 @@ function showStudyScreen() {
 }
 
 function showCard() {
+    stopCurrentAudio();
     if (currentIndex >= currentQuestions.length) {
         endSession();
         return;
@@ -1225,18 +1226,44 @@ function playRecordedFile(url, slow, volume = 1.0) {
     });
 }
 
+// Pause before the Bulgarian, so there is time to press the button again to stop
+const BULGARIAN_PAUSE_MS = 1500;
+let playToken = 0;        // bumps on every stop, so a stopped sequence never continues
+let activePlay = null;    // 'q' or 'a' while a question/answer is being read
+
+function stopPlayback() {
+    playToken++;
+    activePlay = null;
+    const btn = document.getElementById('playQuestionBtn');
+    if (btn) btn.classList.remove('speaking');
+    if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+    }
+}
+
 function speakRecorded(kind, q, slow, forceBg = false) {
     stopCurrentAudio();
+    const token = playToken;
+    activePlay = kind;
     const btn = document.getElementById('playQuestionBtn');
     if (btn && kind === 'q') btn.classList.add('speaking');
     const bgText = kind === 'q' ? q.qBg : q.aBg;
+    const stillMine = () => token === playToken;
     return playRecordedFile(`audio/${kind}${q.id}.mp3`, slow, 1.0)
         .then(() => {
-            if ((showBulgarian || forceBg) && bgText) {
+            if (!stillMine() || !((showBulgarian || forceBg) && bgText)) return;
+            return new Promise(r => setTimeout(r, BULGARIAN_PAUSE_MS)).then(() => {
+                if (!stillMine()) return;
                 return playRecordedFile(`audio/${kind}${q.id}-bg.mp3`, slow, 0.8).catch(() => {});
-            }
+            });
         })
-        .finally(() => { if (btn) btn.classList.remove('speaking'); });
+        .then(() => {
+            if (stillMine()) { activePlay = null; if (btn) btn.classList.remove('speaking'); }
+        }, (e) => {
+            if (stillMine()) { activePlay = null; if (btn) btn.classList.remove('speaking'); }
+            throw e;
+        });
 }
 
 // Old live-voice path, used only if a recorded file is missing
@@ -1256,6 +1283,7 @@ function speakLive(text, bgText, slow) {
 }
 
 function speakQuestion(slow = false) {
+    if (activePlay === 'q') { stopCurrentAudio(); return; }
     const q = currentQuestions[currentIndex];
     dbg('speakQuestion ' + (q ? q.id : 'none'));
     if (!q) return;
@@ -1264,13 +1292,19 @@ function speakQuestion(slow = false) {
 
 // Red "Answer" button: show the answer and read it in English, then Bulgarian
 function hearAnswerBoth() {
+    if (activePlay === 'a') { stopCurrentAudio(); return; }
     const q = currentQuestions[currentIndex];
     if (!q) return;
     if (!isFlipped) flipCard();
-    speakRecorded('a', q, false, true).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, q.aBg, false); });
+    speakRecorded('a', q, false, true).then(() => {
+        // Answer done: put the remote on "Correct" so OK marks it and moves on
+        const c = document.getElementById('correctBtn');
+        if (c && isFlipped) c.focus();
+    }).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, q.aBg, false); });
 }
 
 function speakAnswer(slow = false) {
+    if (activePlay === 'a') { stopCurrentAudio(); return; }
     const q = currentQuestions[currentIndex];
     if (!q) return;
     speakRecorded('a', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, q.aBg, slow); });
@@ -1790,11 +1824,7 @@ function expandNumbers(text) {
 
 // ---- ElevenLabs TTS ----
 function stopCurrentAudio() {
-    if (currentAudio) {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
-        currentAudio = null;
-    }
+    stopPlayback();
     synth.cancel();
 }
 
