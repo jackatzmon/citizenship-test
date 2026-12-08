@@ -514,8 +514,8 @@
                             <button class="audio-btn" onclick="speakQuestion(true)" style="background: var(--primary-blue);">
                                 🐢 Slow / Бавно
                             </button>
-                            <button class="audio-btn" id="recordBtn" onclick="toggleRecording()" style="background: var(--accent-red);">
-                                🎤 Answer / Отговори
+                            <button class="audio-btn" id="recordBtn" onclick="hearAnswerBoth()" style="background: var(--accent-red);">
+                                🔊 Answer / Отговор
                             </button>
                         </div>
                         
@@ -1225,14 +1225,14 @@ function playRecordedFile(url, slow, volume = 1.0) {
     });
 }
 
-function speakRecorded(kind, q, slow) {
+function speakRecorded(kind, q, slow, forceBg = false) {
     stopCurrentAudio();
     const btn = document.getElementById('playQuestionBtn');
     if (btn && kind === 'q') btn.classList.add('speaking');
     const bgText = kind === 'q' ? q.qBg : q.aBg;
     return playRecordedFile(`audio/${kind}${q.id}.mp3`, slow, 1.0)
         .then(() => {
-            if (showBulgarian && bgText) {
+            if ((showBulgarian || forceBg) && bgText) {
                 return playRecordedFile(`audio/${kind}${q.id}-bg.mp3`, slow, 0.8).catch(() => {});
             }
         })
@@ -1260,6 +1260,14 @@ function speakQuestion(slow = false) {
     dbg('speakQuestion ' + (q ? q.id : 'none'));
     if (!q) return;
     speakRecorded('q', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.q, q.qBg, slow); });
+}
+
+// Red "Answer" button: show the answer and read it in English, then Bulgarian
+function hearAnswerBoth() {
+    const q = currentQuestions[currentIndex];
+    if (!q) return;
+    if (!isFlipped) flipCard();
+    speakRecorded('a', q, false, true).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, q.aBg, false); });
 }
 
 function speakAnswer(slow = false) {
