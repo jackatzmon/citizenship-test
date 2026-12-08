@@ -1076,44 +1076,60 @@ function stopTimer() {
     }
 }
 
+// ---- Pre-recorded audio (works on TVs and any browser, no API key) ----
+function playRecordedFile(url, slow, volume = 1.0) {
+    return new Promise((resolve, reject) => {
+        const audio = new Audio(url);
+        audio.volume = Math.min(volume, 1.0);
+        audio.playbackRate = slow ? 0.75 : 1.0;
+        try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) { /* ignore */ }
+        currentAudio = audio;
+        audio.onended = () => { currentAudio = null; resolve(); };
+        audio.onerror = (e) => { currentAudio = null; reject(e); };
+        audio.play().catch(reject);
+    });
+}
+
+function speakRecorded(kind, q, slow) {
+    stopCurrentAudio();
+    const btn = document.getElementById('playQuestionBtn');
+    if (btn && kind === 'q') btn.classList.add('speaking');
+    const bgText = kind === 'q' ? q.qBg : q.aBg;
+    return playRecordedFile(`audio/${kind}${q.id}.mp3`, slow, 1.0)
+        .then(() => {
+            if (showBulgarian && bgText) {
+                return playRecordedFile(`audio/${kind}${q.id}-bg.mp3`, slow, 0.8).catch(() => {});
+            }
+        })
+        .finally(() => { if (btn) btn.classList.remove('speaking'); });
+}
+
+// Old live-voice path, used only if a recorded file is missing
+function speakLive(text, bgText, slow) {
+    const settings = getVoiceSettings();
+    if (settings.elApiKey && !isOffline) {
+        speakEL(expandNumbers(text), settings.elEnVoice, slow, settings.elApiKey, 1.4).then(() => {
+            if (showBulgarian && settings.elBgVoice && bgText) {
+                return speakEL(bgText, settings.elBgVoice, slow, settings.elApiKey, 0.8);
+            }
+        }).catch(() => {
+            speakBrowser(text, slow, 'en-US');
+        });
+    } else {
+        speakBrowser(text, slow, 'en-US');
+    }
+}
+
 function speakQuestion(slow = false) {
     const q = currentQuestions[currentIndex];
     if (!q) return;
-    const settings = getVoiceSettings();
-    const enVoice = settings.elEnVoice;
-    const bgVoice = settings.elBgVoice;
-
-    if (settings.elApiKey && !isOffline) {
-        speakEL(expandNumbers(q.q), enVoice, slow, settings.elApiKey, 1.4).then(() => {
-            if (showBulgarian && bgVoice && q.qBg) {
-                return speakEL(q.qBg, bgVoice, slow, settings.elApiKey, 0.8);
-            }
-        }).catch(() => {
-            speakBrowser(q.q, slow, 'en-US');
-        });
-    } else {
-        speakBrowser(q.q, slow, 'en-US');
-    }
+    speakRecorded('q', q, slow).catch(() => speakLive(q.q, q.qBg, slow));
 }
 
 function speakAnswer(slow = false) {
     const q = currentQuestions[currentIndex];
     if (!q) return;
-    const settings = getVoiceSettings();
-    const enVoice = settings.elEnVoice;
-    const bgVoice = settings.elBgVoice;
-
-    if (settings.elApiKey && !isOffline) {
-        speakEL(expandNumbers(q.a), enVoice, slow, settings.elApiKey, 1.4).then(() => {
-            if (showBulgarian && bgVoice && q.aBg) {
-                return speakEL(q.aBg, bgVoice, slow, settings.elApiKey, 0.8);
-            }
-        }).catch(() => {
-            speakBrowser(q.a, slow, 'en-US');
-        });
-    } else {
-        speakBrowser(q.a, slow, 'en-US');
-    }
+    speakRecorded('a', q, slow).catch(() => speakLive(q.a, q.aBg, slow));
 }
 
 let selectedVoice = null;
