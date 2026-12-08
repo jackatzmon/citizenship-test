@@ -1994,10 +1994,8 @@ document.addEventListener('keydown', (e) => {
     if (e.code === 'Space') {
         e.preventDefault();
         flipCard();
-    } else if (e.code === 'ArrowRight') {
-        nextCard();
-    } else if (e.code === 'ArrowLeft') {
-        prevCard();
+    // Left/right arrows are NOT card shortcuts: on a TV remote they move between
+    // buttons, and also changing the card made answers show for the wrong question.
     } else if (e.code === 'KeyP') {
         speakQuestion();
     }
