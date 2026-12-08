@@ -635,7 +635,7 @@
         </div>
     </div>
 
-<div id="dbg" style="display:none;position:fixed;left:0;right:0;bottom:0;max-height:40vh;overflow:auto;background:rgba(0,0,0,0.85);color:#7CFC00;font:16px monospace;padding:8px;z-index:9999;white-space:pre-wrap;"></div>
+<div id="dbg" style="display:none;position:fixed;left:5%;right:5%;top:5%;max-height:45vh;font-size:22px !important;overflow:auto;background:rgba(0,0,0,0.85);color:#7CFC00;font:16px monospace;padding:8px;z-index:9999;white-space:pre-wrap;"></div>
 <script>
 // ---- On-screen debug log (open the page with ?debug=1) ----
 const DEBUG = /[?&]debug=1/.test(location.search);
@@ -649,7 +649,7 @@ function dbg(m) {
 }
 window.addEventListener('error', (e) => dbg('ERROR: ' + e.message + ' line ' + e.lineno));
 window.addEventListener('unhandledrejection', (e) => dbg('REJECTED: ' + (e.reason && (e.reason.name + ' ' + e.reason.message))));
-dbg('v6 loaded. ' + navigator.userAgent);
+dbg('v7 loaded. ' + navigator.userAgent);
 dbg('speech: ' + !!window.speechSynthesis);
 // Complete list of 100 USCIS Civics Questions with Bulgarian translations
 const allQuestions = [
@@ -1972,6 +1972,6 @@ document.getElementById('flashcardArea')?.addEventListener('click', (e) => {
     }
 });
 </script>
-<div style="position:fixed;right:8px;bottom:6px;font-size:12px;opacity:0.5;">v6</div>
+<div style="position:fixed;right:5%;top:2%;font-size:20px;font-weight:bold;color:#fff;background:#c00;padding:4px 10px;border-radius:6px;z-index:10000;">v7</div>
 </body>
 </html>
