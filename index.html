@@ -413,6 +413,11 @@
         <div class="card" id="setupCard">
             <div class="card-header">📚 Study Settings / Настройки</div>
             <div class="card-body">
+                <div id="resumeBox" class="hidden" style="margin-bottom: 1rem; padding: 1rem; border-radius: 10px; background: rgba(40,167,69,0.12); text-align: center;">
+                    <p id="resumeText" style="margin: 0 0 0.75rem 0; font-weight: 600;"></p>
+                    <button class="btn btn-success" id="resumeBtn" onclick="resumeSession()" style="width: auto; padding: 0.75rem 1.5rem;">Continue / Продължи ▶</button>
+                    <button class="btn btn-outline" onclick="discardSession()" style="width: auto; padding: 0.75rem 1.5rem;">Start Over / Отначало</button>
+                </div>
                 <div class="controls-grid">
                     <div class="control-group">
                         <label>Category / Категория</label>
@@ -792,6 +797,74 @@ function saveStats() {
     }
 }
 
+// ---- Resume where you left off ----
+const SESSION_KEY = 'citizenshipTestSession';
+
+function saveSession() {
+    try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify({
+            ids: currentQuestions.map(q => q.id),
+            index: currentIndex,
+            mode, showBulgarian, correctCount, totalAnswered, uniqueQuestionCount,
+            seen: [...seenQuestionIds],
+            category: document.getElementById('categorySelect').value,
+            savedAt: Date.now()
+        }));
+    } catch (e) { /* ignore */ }
+}
+
+function loadSession() {
+    try {
+        const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+        if (s && Array.isArray(s.ids) && s.index < s.ids.length) return s;
+    } catch (e) { /* ignore */ }
+    return null;
+}
+
+function clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+    const box = document.getElementById('resumeBox');
+    if (box) box.classList.add('hidden');
+}
+
+function showResumeOffer() {
+    const s = loadSession();
+    const box = document.getElementById('resumeBox');
+    if (!s || !box) return;
+    const modeName = s.mode === 'flashcard' ? 'Flashcards' : s.mode === 'practice' ? 'Oral Practice' : 'Quiz';
+    document.getElementById('resumeText').textContent =
+        `You were on question ${Math.max(s.seen.length, 1)} of ${s.uniqueQuestionCount} (${modeName}). Pick up where you left off?`;
+    box.classList.remove('hidden');
+    const btn = document.getElementById('resumeBtn');
+    if (btn) btn.focus();
+}
+
+function discardSession() {
+    clearSession();
+}
+
+function resumeSession() {
+    const s = loadSession();
+    if (!s) return;
+    loadStats();
+    const byId = new Map(allQuestions.map(q => [q.id, q]));
+    currentQuestions = s.ids.map(id => byId.get(id)).filter(Boolean);
+    currentIndex = Math.min(s.index, currentQuestions.length - 1);
+    mode = s.mode;
+    showBulgarian = s.showBulgarian;
+    correctCount = s.correctCount || 0;
+    totalAnswered = s.totalAnswered || 0;
+    uniqueQuestionCount = s.uniqueQuestionCount;
+    seenQuestionIds = new Set(s.seen || []);
+    isFlipped = false;
+    document.getElementById('modeSelect').value = mode;
+    document.getElementById('langSelect').value = showBulgarian ? 'both' : 'en';
+    if (s.category) document.getElementById('categorySelect').value = s.category;
+    document.getElementById('resumeBox').classList.add('hidden');
+    showStudyScreen();
+    showCard();
+}
+
 // Calculate priority weight for a question (higher = show more often)
 function getQuestionWeight(questionId) {
     const stats = questionStats[questionId];
@@ -847,6 +920,7 @@ function buildWeightedQueue(questions) {
 document.addEventListener('DOMContentLoaded', () => {
     // Preload voices
     synth.getVoices();
+    showResumeOffer();
 });
 
 function startStudy() {
@@ -882,7 +956,12 @@ function startStudy() {
     correctCount = 0;
     totalAnswered = 0;
     seenQuestionIds = new Set();
-    
+
+    showStudyScreen();
+    showCard();
+}
+
+function showStudyScreen() {
     // Update UI
     document.getElementById('setupCard').classList.add('hidden');
     document.getElementById('progressCard').classList.remove('hidden');
@@ -904,8 +983,6 @@ function startStudy() {
         document.getElementById('navButtons').classList.remove('hidden');
         document.getElementById('practiceFeedback').classList.add('hidden');
     }
-    
-    showCard();
 }
 
 function showCard() {
@@ -945,6 +1022,7 @@ function showCard() {
     
     // Update progress
     updateProgress();
+    saveSession();
     
     // Start timer for practice mode
     if (mode === 'practice') {
@@ -1041,6 +1119,7 @@ function trackAnswer(wasCorrect) {
 }
 
 function updateProgress() {
+    if (currentQuestions.length && currentIndex < currentQuestions.length) saveSession();
     const progress = (seenQuestionIds.size / uniqueQuestionCount) * 100;
     document.getElementById('progressFill').style.width = Math.min(progress, 100) + '%';
     document.getElementById('progressText').textContent = `Question ${seenQuestionIds.size} of ${uniqueQuestionCount}`;
@@ -1759,6 +1838,7 @@ function speak(text, slow = false) {
 }
 
 function endSession() {
+    clearSession();
     stopTimer();
     stopCurrentAudio();
     
@@ -1792,6 +1872,7 @@ function resetAll() {
     document.getElementById('resultsCard').classList.add('hidden');
     
     updateStatsDisplay();
+    showResumeOffer();
 }
 
 function shuffleArray(array) {
