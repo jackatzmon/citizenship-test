@@ -507,6 +507,7 @@
                         <div class="bulgarian-text" id="questionBulgarian"></div>
                         
                         <div class="audio-controls">
+                            <div id="soundHint" style="display:none; margin: 0.5rem 0; padding: 0.5rem; border-radius: 8px; background: #fff3cd; color: #664d03; font-weight: 600;">Press 🔊 to hear the question</div>
                             <button class="audio-btn" id="playQuestionBtn" onclick="speakQuestion()">
                                 🔊 Listen / Слушай
                             </button>
@@ -844,6 +845,7 @@ function discardSession() {
 }
 
 function resumeSession() {
+    unlockAudio();
     const s = loadSession();
     if (!s) return;
     loadStats();
@@ -924,6 +926,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function startStudy() {
+    unlockAudio();
     const category = document.getElementById('categorySelect').value;
     mode = document.getElementById('modeSelect').value;
     showBulgarian = document.getElementById('langSelect').value === 'both';
@@ -1156,16 +1159,45 @@ function stopTimer() {
 }
 
 // ---- Pre-recorded audio (works on TVs and any browser, no API key) ----
+// One shared player. TV browsers only allow sound from a player that was
+// started by a button press, so we unlock it once on Start/Continue and reuse it.
+const sharedPlayer = new Audio();
+sharedPlayer.preload = 'auto';
+let audioUnlocked = false;
+
+function unlockAudio() {
+    if (audioUnlocked) return;
+    try {
+        sharedPlayer.src = 'audio/silence.mp3';
+        const p = sharedPlayer.play();
+        if (p && p.then) p.then(() => { audioUnlocked = true; }).catch(() => {});
+        else audioUnlocked = true;
+    } catch (e) { /* ignore */ }
+}
+
+function showSoundHint(show) {
+    const el = document.getElementById('soundHint');
+    if (el) el.style.display = show ? 'block' : 'none';
+}
+
 function playRecordedFile(url, slow, volume = 1.0) {
     return new Promise((resolve, reject) => {
-        const audio = new Audio(url);
+        const audio = sharedPlayer;
+        audio.onended = null; audio.onerror = null;
+        audio.src = url;
         audio.volume = Math.min(volume, 1.0);
         audio.playbackRate = slow ? 0.75 : 1.0;
         try { audio.preservesPitch = true; audio.webkitPreservesPitch = true; } catch (e) { /* ignore */ }
         currentAudio = audio;
         audio.onended = () => { currentAudio = null; resolve(); };
         audio.onerror = (e) => { currentAudio = null; reject(e); };
-        audio.play().catch(reject);
+        audio.play().then(() => showSoundHint(false)).catch((e) => {
+            if (e && e.name === 'NotAllowedError') {
+                showSoundHint(true); // browser blocked autoplay: ask for a press
+                e.blocked = true;
+            }
+            reject(e);
+        });
     });
 }
 
@@ -1202,13 +1234,13 @@ function speakLive(text, bgText, slow) {
 function speakQuestion(slow = false) {
     const q = currentQuestions[currentIndex];
     if (!q) return;
-    speakRecorded('q', q, slow).catch(() => speakLive(q.q, q.qBg, slow));
+    speakRecorded('q', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.q, q.qBg, slow); });
 }
 
 function speakAnswer(slow = false) {
     const q = currentQuestions[currentIndex];
     if (!q) return;
-    speakRecorded('a', q, slow).catch(() => speakLive(q.a, q.aBg, slow));
+    speakRecorded('a', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, q.aBg, slow); });
 }
 
 let selectedVoice = null;
@@ -1914,5 +1946,6 @@ document.getElementById('flashcardArea')?.addEventListener('click', (e) => {
     }
 });
 </script>
+<div style="position:fixed;right:8px;bottom:6px;font-size:12px;opacity:0.5;">v4</div>
 </body>
 </html>
