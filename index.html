@@ -375,6 +375,12 @@
             .question-text { font-size: 1.4rem; }
             .controls-grid { grid-template-columns: 1fr; }
         }
+        /* TV and other short screens: while studying, hide the big title so the
+           question and its buttons fit on screen without scrolling */
+        @media (max-height: 900px) {
+            body.studying .header { display: none; }
+            body.studying #progressCard { padding: 0.75rem 1.25rem; margin-bottom: 0.75rem; }
+        }
     </style>
 </head>
 <body>
@@ -639,7 +645,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1019,6 +1025,7 @@ function startStudy() {
 }
 
 function showStudyScreen() {
+    document.body.classList.add('studying');
     // Update UI
     document.getElementById('setupCard').classList.add('hidden');
     document.getElementById('progressCard').classList.remove('hidden');
@@ -1088,6 +1095,7 @@ function showCard() {
     // Update progress
     updateProgress();
     saveSession();
+    try { document.getElementById('flashcardCard').scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ }
     
     // Start timer for practice mode
     if (mode === 'practice') {
@@ -1981,6 +1989,7 @@ function endSession() {
     stopCurrentAudio();
     
     document.getElementById('flashcardCard').classList.add('hidden');
+    document.body.classList.remove('studying');
     document.getElementById('resultsCard').classList.remove('hidden');
     
     document.getElementById('finalCorrect').textContent = correctCount;
@@ -2004,6 +2013,7 @@ function resetAll() {
     stopTimer();
     stopCurrentAudio();
     
+    document.body.classList.remove('studying');
     document.getElementById('setupCard').classList.remove('hidden');
     document.getElementById('progressCard').classList.add('hidden');
     document.getElementById('flashcardCard').classList.add('hidden');
