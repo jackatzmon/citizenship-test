@@ -645,7 +645,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '14';
+const APP_VERSION = '15';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1299,13 +1299,13 @@ function speakRecorded(kind, q, slow, forceBg = false) {
     if (btn && kind === 'q') btn.classList.add('speaking');
     const bgText = kind === 'q' ? q.qBg : q.aBg;
     const stillMine = () => token === playToken;
-    return playRecordedFile(`audio/${kind}${q.id}.mp3`, slow, 1.0)
+    return playRecordedFile(`audio/${kind}${q.id}.mp3?v=${APP_VERSION}`, slow, 1.0)
         .then(() => {
             if (kind === 'a') return; // answers: English only
             if (!stillMine() || !((showBulgarian || forceBg) && bgText)) return;
             return new Promise(r => setTimeout(r, BULGARIAN_PAUSE_MS)).then(() => {
                 if (!stillMine()) return;
-                return playRecordedFile(`audio/${kind}${q.id}-bg.mp3`, slow, 0.8).catch(() => {});
+                return playRecordedFile(`audio/${kind}${q.id}-bg.mp3?v=${APP_VERSION}`, slow, 0.8).catch(() => {});
             });
         })
         .then(() => {
