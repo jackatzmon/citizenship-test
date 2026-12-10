@@ -594,7 +594,7 @@
                 
                 <!-- Navigation -->
                 <div class="nav-buttons" id="navButtons">
-                    <button class="btn btn-outline" onclick="prevCard()">← Previous</button>
+                    <button class="btn btn-outline" id="prevBtn" onclick="prevCard()">← Previous</button>
                     <button class="btn btn-outline" onclick="flipCard()">Flip Card ↻</button>
                     <button class="btn btn-primary" onclick="nextCard()">Next →</button>
                 </div>
@@ -649,7 +649,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '18';
+const APP_VERSION = '19';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1079,7 +1079,12 @@ function showCard() {
     seenQuestionIds.add(q.id);
 
     // Update question side
-    document.getElementById('questionNumber').textContent = `${seenQuestionIds.size} / ${uniqueQuestionCount} · Q${q.id}`;
+    // Number shown = this card's place among the questions seen so far, so it goes
+    // down when she presses Previous and back up with Next
+    const place = new Set(currentQuestions.slice(0, currentIndex + 1).map(x => x.id)).size;
+    document.getElementById('questionNumber').textContent = `${place} / ${uniqueQuestionCount} · Q${q.id}`;
+    const prevBtn = document.getElementById('prevBtn');
+    if (prevBtn) { prevBtn.disabled = currentIndex === 0; prevBtn.style.opacity = currentIndex === 0 ? '0.4' : '1'; }
     document.getElementById('categoryTag').textContent = q.category.charAt(0).toUpperCase() + q.category.slice(1);
     document.getElementById('questionText').textContent = q.q;
     document.getElementById('questionBulgarian').textContent = showBulgarian ? q.qBg : '';
