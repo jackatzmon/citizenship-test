@@ -226,8 +226,7 @@
         .ans-cell.bg { background: #dbeafe; color: #1e3a8a; }
         /* the line being read lights up in BOTH columns together */
         .ans-cell.reading { background: #fde047; color: #1f2937; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.45); transform: scale(1.02); transition: all 0.15s; }
-        .ans-cell:focus { outline: 3px solid #f59e0b; outline-offset: 1px; }
-        .answer-controls { display: flex; gap: 0.6rem; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 0.75rem; }
+                .answer-controls { display: flex; gap: 0.6rem; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 0.75rem; }
         .ctrl-btn { padding: 0.75rem 1.2rem; }
         .mark-btn { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: none; color: white; font-size: 1.6rem; font-weight: 800; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
         .mark-right { background: var(--success-green); }
@@ -649,7 +648,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '19';
+const APP_VERSION = '20';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1378,10 +1377,8 @@ function renderAnswerGrid(q) {
             const d = document.createElement('div');
             d.className = 'ans-cell ' + cls;
             d.dataset.row = k;
-            d.tabIndex = 0;
             d.textContent = t;
             d.onclick = () => answerPlayFrom(k);
-            d.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); answerPlayFrom(k); } };
             grid.appendChild(d);
         };
         cell('en', text);
@@ -1392,7 +1389,8 @@ function renderAnswerGrid(q) {
 function highlightAnswerRow(k) {
     document.querySelectorAll('#answerGrid .ans-cell').forEach(c => c.classList.toggle('reading', Number(c.dataset.row) === k));
     const lit = document.querySelector('#answerGrid .ans-cell.reading');
-    if (lit) { try { lit.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
+    // keep the lit line on screen without moving the remote's selection
+    if (lit) { try { lit.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
 }
 
 function updatePauseButton() {
