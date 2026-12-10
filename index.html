@@ -567,7 +567,9 @@
                             <p id="userAnswerDisplay" style="font-size: 1.1rem; color: var(--text-dark);"></p>
                         </div>
                         
-                        <div class="question-text" style="font-size: 1.05rem; color: var(--text-medium); margin: 0 0 0.75rem 0;" id="answerQuestionText"></div>
+                        <div class="question-text" style="font-size: 1.05rem; color: var(--text-medium); margin: 0;" id="answerQuestionText"></div>
+                        <!-- Bulgarian question, same size, in red, so she doesn't have to flip back -->
+                        <div class="question-text" style="font-size: 1.05rem; color: #ef4444; margin: 0.2rem 0 0.75rem 0;" id="answerQuestionBg"></div>
 
                         <!-- Controls sit above the answers so they stay on screen even for long lists -->
                         <div class="answer-controls">
@@ -647,7 +649,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '17';
+const APP_VERSION = '18';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -1085,6 +1087,8 @@ function showCard() {
     
     // Update answer side
     document.getElementById('answerQuestionText').textContent = q.q;
+    document.getElementById('answerQuestionBg').textContent = showBulgarian ? q.qBg : '';
+    document.getElementById('answerQuestionBg').style.display = showBulgarian ? 'block' : 'none';
     renderAnswerGrid(q);
     ansPos = 0;
     ansState = 'idle';
