@@ -214,6 +214,25 @@
         }
 
         .audio-btn:hover { transform: scale(1.05); }
+
+        /* Answer side: English | Bulgarian, one row per accepted answer */
+        .ans-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 0.6rem; width: 100%; margin-bottom: 0.75rem; text-align: left; }
+        .ans-grid.en-only { grid-template-columns: 1fr; }
+        .ans-head { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; padding: 0 0.25rem; }
+        .ans-head.en { color: #047857; }
+        .ans-head.bg { color: #1d4ed8; }
+        .ans-cell { padding: 0.5rem 0.75rem; border-radius: 10px; font-size: 1.15rem; line-height: 1.35; border: 3px solid transparent; cursor: pointer; }
+        .ans-cell.en { background: #d1fae5; color: #064e3b; font-weight: 600; }
+        .ans-cell.bg { background: #dbeafe; color: #1e3a8a; }
+        /* the line being read lights up in BOTH columns together */
+        .ans-cell.reading { background: #fde047; color: #1f2937; border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.45); transform: scale(1.02); transition: all 0.15s; }
+        .ans-cell:focus { outline: 3px solid #f59e0b; outline-offset: 1px; }
+        .answer-controls { display: flex; gap: 0.6rem; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 0.75rem; }
+        .ctrl-btn { padding: 0.75rem 1.2rem; }
+        .mark-btn { width: 3.2rem; height: 3.2rem; border-radius: 50%; border: none; color: white; font-size: 1.6rem; font-weight: 800; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+        .mark-right { background: var(--success-green); }
+        .mark-wrong { background: var(--accent-red); }
+        .mark-btn:focus, .audio-btn:focus { outline: 3px solid #f59e0b; outline-offset: 2px; }
         .audio-btn:disabled { background: #9ca3af; cursor: not-allowed; transform: none; }
 
         .audio-btn.speaking {
@@ -551,34 +570,20 @@
                             <p id="userAnswerDisplay" style="font-size: 1.1rem; color: var(--text-dark);"></p>
                         </div>
                         
-                        <div style="background: #d1fae5; padding: 1rem; border-radius: 12px; margin-bottom: 1rem; width: 100%;">
-                            <p style="font-size: 0.85rem; color: var(--success-green); margin-bottom: 0.5rem; font-weight: 600;">✓ CORRECT ANSWER / ПРАВИЛЕН ОТГОВОР:</p>
-                            <p class="answer-text" id="answerText" style="margin: 0; white-space: pre-line;"></p>
-                            <p class="bulgarian-text" id="answerBulgarian" style="border-top: none; padding-top: 0.5rem; white-space: pre-line;"></p>
+                        <div class="question-text" style="font-size: 1.05rem; color: var(--text-medium); margin: 0 0 0.75rem 0;" id="answerQuestionText"></div>
+
+                        <!-- Controls sit above the answers so they stay on screen even for long lists -->
+                        <div class="answer-controls">
+                            <button class="audio-btn" id="listenAnswerBtn" onclick="listenAnswer()">🔊 Listen to Answer</button>
+                            <button class="audio-btn ctrl-btn" id="pauseAnswerBtn" onclick="pauseAnswer()" style="background: var(--primary-blue);">⏸ Pause</button>
+                            <button class="ctrl-btn mark-btn mark-right" id="correctBtn" onclick="markCorrectAndNext()" title="Correct / Вярно" aria-label="Correct">✓</button>
+                            <button class="ctrl-btn mark-btn mark-wrong" id="wrongBtn" onclick="markIncorrectAndNext()" title="Wrong / Грешно" aria-label="Wrong">✗</button>
+                            <button class="audio-btn ctrl-btn" id="answerNextBtn" onclick="nextCard()" style="background: #475569;">Next →</button>
                         </div>
-                        
-                        <div class="question-text" style="font-size: 1.1rem; color: var(--text-medium); margin-top: 1rem;" id="answerQuestionText"></div>
-                        
-                        <div class="audio-controls">
-                            <button class="audio-btn" onclick="speakAnswer()">
-                                🔊 Listen to Answer
-                            </button>
-                            <button class="audio-btn" onclick="speakAnswer(true)" style="background: var(--primary-blue);">
-                                🐢 Slow
-                            </button>
-                        </div>
-                        
-                        <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 2px dashed #e2e8f0; width: 100%;">
-                            <p style="font-size: 0.9rem; color: var(--text-medium); margin-bottom: 1rem;">How did you do? / Как се справихте?</p>
-                            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
-                                <button class="btn btn-success" id="correctBtn" onclick="markCorrectAndNext()" style="width: auto; padding: 0.75rem 1.5rem;">
-                                    ✓ Correct / Вярно
-                                </button>
-                                <button class="btn btn-warning" onclick="markIncorrectAndNext()" style="width: auto; padding: 0.75rem 1.5rem;">
-                                    ✗ Wrong / Грешно
-                                </button>
-                            </div>
-                        </div>
+
+                        <!-- English options on the left, matching Bulgarian on the right, row by row -->
+                        <div class="ans-grid" id="answerGrid"></div>
+
                     </div>
                 </div>
                 
@@ -645,7 +650,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '15';
+const APP_VERSION = '16';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
@@ -712,7 +717,7 @@ const allQuestions = [
     {"id": 30, "category": "government", "star": true, "q": "What is the name of the Speaker of the House of Representatives now?", "a": "Mike Johnson (a new Speaker takes office January 3, 2027; check uscis.gov before your interview)", "qBg": "Как се казва председателят на Камарата на представителите сега?", "aBg": "Майк Джонсън (нов председател встъпва на 3 януари 2027 г.; проверете uscis.gov преди интервюто)"},
     {"id": 31, "category": "government", "star": false, "q": "Who does a U.S. senator represent?", "a": "Citizens of their state; People of their state", "qBg": "Кого представлява сенаторът?", "aBg": "Гражданите на своя щат; Хората от своя щат"},
     {"id": 32, "category": "government", "star": false, "q": "Who elects U.S. senators?", "a": "Citizens from their state", "qBg": "Кой избира сенаторите?", "aBg": "Гражданите от техния щат"},
-    {"id": 33, "category": "government", "star": false, "q": "Who does a member of the House of Representatives represent?", "a": "Citizens in their (congressional) district; Citizens in their district; People from their (congressional) district; People in their district", "qBg": "Кого представлява член на Камарата на представителите?", "aBg": "Гражданите в своя (избирателен) район; Хората от своя район"},
+    {"id": 33, "category": "government", "star": false, "q": "Who does a member of the House of Representatives represent?", "a": "Citizens in their (congressional) district; Citizens in their district; People from their (congressional) district; People in their district", "qBg": "Кого представлява член на Камарата на представителите?", "aBg": "Гражданите в своя (избирателен) район; Гражданите в своя район; Хората от своя (избирателен) район; Хората в своя район"},
     {"id": 34, "category": "government", "star": false, "q": "Who elects members of the House of Representatives?", "a": "Citizens from their (congressional) district", "qBg": "Кой избира членовете на Камарата на представителите?", "aBg": "Гражданите от техния (избирателен) район"},
     {"id": 35, "category": "government", "star": false, "q": "Some states have more representatives than other states. Why?", "a": "(Because of) the state's population; (Because) they have more people; (Because) some states have more people", "qBg": "Някои щати имат повече представители от други. Защо?", "aBg": "(Заради) населението на щата; (Защото) имат повече хора; (Защото) някои щати имат повече хора"},
     {"id": 36, "category": "government", "star": true, "q": "The President of the United States is elected for how many years?", "a": "Four (4) years", "qBg": "За колко години се избира президентът на Съединените щати?", "aBg": "Четири (4) години"},
@@ -1083,10 +1088,10 @@ function showCard() {
     
     // Update answer side
     document.getElementById('answerQuestionText').textContent = q.q;
-    document.getElementById('answerText').textContent = asList(q.a);
-    // Answers are English only (questions stay English + Bulgarian)
-    document.getElementById('answerBulgarian').textContent = '';
-    document.getElementById('answerBulgarian').style.display = 'none';
+    renderAnswerGrid(q);
+    ansPos = 0;
+    ansState = 'idle';
+    updatePauseButton();
     
     // Show question side
     document.getElementById('questionSide').classList.remove('hidden');
@@ -1301,7 +1306,8 @@ function speakRecorded(kind, q, slow, forceBg = false) {
     const stillMine = () => token === playToken;
     return playRecordedFile(`audio/${kind}${q.id}.mp3?v=${APP_VERSION}`, slow, 1.0)
         .then(() => {
-            if (kind === 'a') return; // answers: English only
+            // Spoken audio is English only (Bulgarian is shown on screen, not read aloud)
+            if (kind === 'a' || kind === 'q') return;
             if (!stillMine() || !((showBulgarian || forceBg) && bgText)) return;
             return new Promise(r => setTimeout(r, BULGARIAN_PAUSE_MS)).then(() => {
                 if (!stillMine()) return;
@@ -1340,25 +1346,133 @@ function speakQuestion(slow = false) {
     speakRecorded('q', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.q, q.qBg, slow); });
 }
 
-// Red "Answer" button: show the answer and read it in English
-function hearAnswerBoth() {
-    if (activePlay === 'a') { stopCurrentAudio(); return; }
+// ---- Answer player: reads each accepted answer on its own, with a pause between ----
+// Listen while it is reading (or paused) replays the line it was on, then carries on.
+// Listen after it finished starts again from the top. Tapping a row reads from that row.
+const ANSWER_GAP_MS = 900;
+let ansPos = 0;            // the answer line most recently read
+let ansState = 'idle';     // idle | playing | gap | paused | done
+let ansGapTimer = null;
+let ansPausedInGap = false;
+
+function answerParts(q) { return String(q.a).split('; '); }
+
+function renderAnswerGrid(q) {
+    const grid = document.getElementById('answerGrid');
+    const en = answerParts(q);
+    const bg = String(q.aBg || '').split('; ');
+    const both = showBulgarian && bg.length === en.length;
+    grid.className = 'ans-grid' + (both ? '' : ' en-only');
+    grid.innerHTML = '';
+    const head = (cls, text) => { const d = document.createElement('div'); d.className = 'ans-head ' + cls; d.textContent = text; grid.appendChild(d); };
+    head('en', 'ENGLISH');
+    if (both) head('bg', 'БЪЛГАРСКИ');
+    en.forEach((text, k) => {
+        const cell = (cls, t) => {
+            const d = document.createElement('div');
+            d.className = 'ans-cell ' + cls;
+            d.dataset.row = k;
+            d.tabIndex = 0;
+            d.textContent = t;
+            d.onclick = () => answerPlayFrom(k);
+            d.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); answerPlayFrom(k); } };
+            grid.appendChild(d);
+        };
+        cell('en', text);
+        if (both) cell('bg', bg[k]);
+    });
+}
+
+function highlightAnswerRow(k) {
+    document.querySelectorAll('#answerGrid .ans-cell').forEach(c => c.classList.toggle('reading', Number(c.dataset.row) === k));
+    const lit = document.querySelector('#answerGrid .ans-cell.reading');
+    if (lit) { try { lit.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
+}
+
+function updatePauseButton() {
+    const b = document.getElementById('pauseAnswerBtn');
+    if (!b) return;
+    b.textContent = ansState === 'paused' ? '▶ Resume' : '⏸ Pause';
+    b.disabled = !(ansState === 'playing' || ansState === 'gap' || ansState === 'paused');
+}
+
+function answerFinished() {
+    activePlay = null;
+    ansState = 'done';
+    highlightAnswerRow(-1);
+    updatePauseButton();
+    const c = document.getElementById('correctBtn');
+    if (c && isFlipped) c.focus();   // remote lands on ✓
+}
+
+function answerPlayFrom(k) {
     const q = currentQuestions[currentIndex];
     if (!q) return;
     if (!isFlipped) flipCard();
-    speakRecorded('a', q, false).then(() => {
-        // Answer done: put the remote on "Correct" so OK marks it and moves on
-        const c = document.getElementById('correctBtn');
-        if (c && isFlipped) c.focus();
-    }).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, null, false); });
+    stopCurrentAudio();              // also cancels any earlier sequence
+    clearTimeout(ansGapTimer);
+    const token = playToken;
+    activePlay = 'a';
+    const parts = answerParts(q);
+    const step = (i) => {
+        if (token !== playToken) return;
+        if (i >= parts.length) { answerFinished(); return; }
+        ansPos = i;
+        ansState = 'playing';
+        highlightAnswerRow(i);
+        updatePauseButton();
+        playRecordedFile(`audio/a${q.id}_${i}.mp3?v=${APP_VERSION}`, false, 1.0).then(() => {
+            if (token !== playToken) return;
+            if (i + 1 >= parts.length) { answerFinished(); return; }
+            ansState = 'gap';
+            ansGapTimer = setTimeout(() => step(i + 1), ANSWER_GAP_MS);
+        }).catch((e) => {
+            if (token !== playToken) return;
+            if (e && e.blocked) { ansState = 'idle'; updatePauseButton(); return; }
+            speakLive(q.a, null, false);   // file missing: fall back to the old voice
+            answerFinished();
+        });
+    };
+    step(Math.max(0, Math.min(k, parts.length - 1)));
 }
 
-function speakAnswer(slow = false) {
-    if (activePlay === 'a') { stopCurrentAudio(); return; }
-    const q = currentQuestions[currentIndex];
-    if (!q) return;
-    speakRecorded('a', q, slow).catch((e) => { if (!(e && e.blocked)) speakLive(q.a, null, slow); });
+function listenAnswer() {
+    if (ansState === 'playing' || ansState === 'gap' || ansState === 'paused') {
+        answerPlayFrom(ansPos);        // replay the line it was just on
+    } else {
+        answerPlayFrom(0);             // fresh card or finished: from the top
+    }
 }
+
+function pauseAnswer() {
+    if (ansState === 'playing') {
+        if (currentAudio) currentAudio.pause();
+        ansPausedInGap = false;
+        ansState = 'paused';
+    } else if (ansState === 'gap') {
+        clearTimeout(ansGapTimer);
+        ansPausedInGap = true;
+        ansState = 'paused';
+    } else if (ansState === 'paused') {
+        if (ansPausedInGap) {
+            const q = currentQuestions[currentIndex];
+            if (q && ansPos + 1 < answerParts(q).length) answerPlayFrom(ansPos + 1); else answerFinished();
+            return;
+        }
+        ansState = 'playing';
+        if (currentAudio) currentAudio.play().catch(() => answerPlayFrom(ansPos));
+        else answerPlayFrom(ansPos);
+    }
+    updatePauseButton();
+}
+
+// Red "Answer" button on the question side: show the answers and read them from the top
+function hearAnswerBoth() {
+    if (activePlay === 'a') { stopCurrentAudio(); ansState = 'idle'; updatePauseButton(); return; }
+    answerPlayFrom(0);
+}
+
+function speakAnswer() { listenAnswer(); }
 
 let selectedVoice = null;
 let recognition = null; // webkitSpeechRecognition fallback
