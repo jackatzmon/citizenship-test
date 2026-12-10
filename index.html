@@ -535,9 +535,6 @@
                             <button class="audio-btn" id="playQuestionBtn" onclick="speakQuestion()">
                                 🔊 Listen / Слушай
                             </button>
-                            <button class="audio-btn" onclick="speakQuestion(true)" style="background: var(--primary-blue);">
-                                🐢 Slow / Бавно
-                            </button>
                             <button class="audio-btn" id="recordBtn" onclick="hearAnswerBoth()" style="background: var(--accent-red);">
                                 🔊 Answer / Отговор
                             </button>
@@ -650,7 +647,7 @@
 // ---- Stay on the newest version ----
 // TV browsers can keep an old copy of this page. If the site has a newer
 // version, reload once with a fresh address so questions and audio match.
-const APP_VERSION = '16';
+const APP_VERSION = '17';
 (function checkForUpdate() {
     try {
         fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })
